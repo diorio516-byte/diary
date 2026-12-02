@@ -1080,7 +1080,7 @@ def news_check(n, today):
             bad = [k for k, lim in NEWS_LIM.items() if isinstance(x.get(k), str) and len(x[k]) > lim]
             if bad:
                 errs.append(w + ': 너무 긺 ' + ','.join(bad)); continue
-            if re.search(r'\d[\d,]*\s*원', json.dumps(x, ensure_ascii=False)):
+            if re.search(r'\d[\d,]*\s*원', json.dumps(_nocost(x), ensure_ascii=False)):
                 errs.append(w + ': 가격(원)은 넣지 않음'); continue
             if not x.get('lb'):
                 x['lb'] = x['t'][:6]
@@ -1853,7 +1853,7 @@ def fresh_check(f, today):
         bad = [k for k, vs in DATE_ENUM.items() if d.get(k, '' if k == 'reg' else None) not in vs]
         if bad or not isinstance(d.get('season'), list) or any(x not in ('봄', '여름', '가을', '겨울') for x in d['season']):
             errs.append(w + ': ' + ','.join(bad or ['season'])); continue
-        if re.search(r'\d[\d,]*\s*원', json.dumps(d, ensure_ascii=False)):
+        if re.search(r'\d[\d,]*\s*원', json.dumps(_nocost(d), ensure_ascii=False)):
             errs.append(w + ': 가격(원)은 넣지 않음'); continue
         seen.add(d['id']); out['dates'].append({k: d.get(k, '') for k in ('id', 't', 'd', 'io', 'time', 'season', 'wx', 'when', 'tag', 'reg', 'place', 'area')} | {'wk': str(d.get('wk') or out['week'])})
     for i, c in enumerate(f.get('courses') or []):
@@ -1871,7 +1871,7 @@ def fresh_check(f, today):
                or len(str(x.get('what') or '')) > 60 or (x.get('t100') and not re.match(r'^t\d{3}$', str(x['t100'])))]
         if bad:
             errs.append(w + f': steps{bad} k·n(40자)·what(60자)·t100 확인'); continue
-        if re.search(r'\d[\d,]*\s*원', json.dumps(c, ensure_ascii=False)):
+        if re.search(r'\d[\d,]*\s*원', json.dumps(_nocost(c), ensure_ascii=False)):
             errs.append(w + ': 가격(원)은 넣지 않음'); continue
         keep = ('id', 't', 'reg', 'area', 'days', 'theme', 'season', 'wx', 'io', 'from', 'one', 'steps', 'tips')
         seen.add(c['id']); out['courses'].append({k: c[k] for k in keep if k in c} | {'wk': str(c.get('wk') or out['week'])})
@@ -1896,7 +1896,7 @@ def fresh_check(f, today):
             errs.append(w + ': src 5개까지(번호·이름·{n,u})'); continue
         if b.get('isbn') is not None and not re.match(r'^(\d{10}|\d{13})$', str(b['isbn'])):
             errs.append(w + ': isbn 은 숫자 10·13자리'); continue
-        if re.search(r'\d[\d,]*\s*원', json.dumps(b, ensure_ascii=False)):
+        if re.search(r'\d[\d,]*\s*원', json.dumps(_nocost(b), ensure_ascii=False)):
             errs.append(w + ': 가격(원)은 넣지 않음'); continue
         keep = ('id', 't', 'a', 'pub', 'yr', 'cat', 'tags', 'one', 'why', 'src', 'pages', 'couple', 'isbn')
         seen.add(b['id']); out['books'].append({k: b[k] for k in keep if k in b} | {'couple': bool(b.get('couple')), 'wk': str(b.get('wk') or out['week'])})
@@ -2043,6 +2043,11 @@ SECRET_RE = re.compile(r'gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}
 PRICE_RE = re.compile(r'\d[\d,]*\s*원|₩\s*\d')
 
 
+def _nocost(o):
+    """v76(12/2 재준 「모든 조사에 비용도」): 돈 숫자는 cost 칸(글 60자)에서만 — 검사할 땐 cost 를 빼고 본다"""
+    return {k: v for k, v in o.items() if k != 'cost'} if isinstance(o, dict) else o
+
+
 def _wk_ok(wk):
     m = WK_RE.match(str(wk or ''))
     return bool(m) and 1 <= int(m.group(2)) <= 53
@@ -2184,7 +2189,7 @@ def _book_check(b, w, errs):
         return None
     if b.get('isbn') not in (None, '') and not re.match(r'^(\d{10}|\d{13})$', str(b['isbn'])):
         errs.append(w + ': isbn 은 숫자 10·13자리'); return None
-    if any(k in b for k in ('price', 'pr', '가격', 'cost')) or PRICE_RE.search(json.dumps(b, ensure_ascii=False)):
+    if any(k in b for k in ('price', 'pr', '가격')) or PRICE_RE.search(json.dumps(_nocost(b), ensure_ascii=False)):
         errs.append(w + ': 책에는 가격을 넣지 않음'); return None
     keep = ('id', 'wk', 't', 'a', 'pub', 'yr', 'cat', 'tags', 'one', 'why', 'pages', 'isbn')
     return {k: b[k] for k in keep if k in b and b[k] not in (None, '')} | {'src': src, 'couple': bool(b.get('couple'))}
@@ -2481,7 +2486,7 @@ def plc_check(f, base=None, keep=frozenset(), max_kb=PLC_MAX_KB):
         src = _src_list(x.get('src') or [], w, errs, 2, 6)
         if src is None:
             continue
-        if PRICE_RE.search(json.dumps(x, ensure_ascii=False)) or any(k in x for k in ('price', 'cost', '가격')):
+        if PRICE_RE.search(json.dumps(_nocost(x), ensure_ascii=False)) or any(k in x for k in ('price', '가격')):
             errs.append(w + ': 장소에는 가격을 넣지 않음'); continue
         if not isinstance(x.get('sc'), (int, float)) or not DATE_RE.match(str(x.get('vf') or '')):
             errs.append(w + ': sc(숫자)·vf(날짜) 필요'); continue
@@ -2501,7 +2506,7 @@ def plc_check(f, base=None, keep=frozenset(), max_kb=PLC_MAX_KB):
             errs.append(w + f': 칸은 {sorted(PLC_PATCH_K)} 만'); continue
         if p.get('st') not in (None, 'ok', 'closed', 'moved', 'unsure') or (p.get('vf') and not DATE_RE.match(str(p['vf']))):
             errs.append(w + ': st(ok·closed·moved·unsure)·vf(날짜) 확인'); continue
-        if PRICE_RE.search(json.dumps(p, ensure_ascii=False)):
+        if PRICE_RE.search(json.dumps(_nocost(p), ensure_ascii=False)):
             errs.append(w + ': 가격 글자'); continue
         patch[i] = p
     rank = {}
@@ -2574,7 +2579,7 @@ def _film_check(b, w, errs):
     src = _src_list(b.get('src') or [], w, errs, 2, 5)
     if src is None:
         return None
-    if any(k in b for k in ('price', 'pr', '가격', 'cost')) or PRICE_RE.search(json.dumps(b, ensure_ascii=False)):
+    if any(k in b for k in ('price', 'pr', '가격')) or PRICE_RE.search(json.dumps(_nocost(b), ensure_ascii=False)):
         errs.append(w + ': 영화에는 가격을 넣지 않음'); return None
     keep = ('id', 'wk', 'cat', 'ko', 'orig', 'year', 'country', 'rt', 'director', 'origin', 'tag', 'syn', 'talk', 'm')
     return {k: b[k] for k in keep if k in b and b[k] not in (None, '')} | {'rt': rt, 'cast': cast, 'r19': bool(b.get('r19')), 'src': src}
