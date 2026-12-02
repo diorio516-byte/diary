@@ -2450,8 +2450,8 @@ def _size_kb(o):
 
 
 # ---------- 매주 장소(v22): plc.json.enc — 먹을 곳·잘 곳 새 곳 + 재확인(폐업·이전) + 증거 보강 + 순서표 + 출처 장부 ----------
-PLC_MAX_KB = 3 * 1024
-PLC_WEEK_CAP = 200
+PLC_MAX_KB = 6 * 1024
+PLC_WEEK_CAP = 1500   # v76: 한 주 200 → 1500(공식 목록을 통째로 읽는 큰 조사)
 PLC_FCATS = ('한식', '고기', '국밥·탕', '면', '중식', '일식', '양식', '분식', '카페', '브런치')
 PLC_SCATS = ('호텔', '모텔', '독채')
 PLC_PATCH_K = {'vf', 'st', 'wk', 'note', 'addr', 'url', 'open', 'vsrc', 'sc', 'badge', 'plat', 'bluer', 'src'}
