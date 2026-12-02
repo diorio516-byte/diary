@@ -921,7 +921,7 @@ def cmd_unpacksrc(a):
 
 
 # ---------- 아침 소식(공연·경기) ----------
-NEWS_CAT = ('내한', '국내', '서울', '경기', '인천', '충청', '강원', '호남', '영남', '제주', '뮤지컬', '연극', '축제', '야구', '축구')   # 뮤지컬 · 연극 v68(11/8) · v72 권역 전부(어느 권역이 「가까운 곳」인지는 잠긴 cfg people 의 도시로)
+NEWS_CAT = ('내한', '국내', '서울', '경기', '인천', '충청', '강원', '호남', '영남', '제주', '뮤지컬', '연극', '전시', '축제', '야구', '축구', '농구', '배구')   # 뮤지컬 · 연극 v68(11/8) · v72 권역 전부(어느 권역이 「가까운 곳」인지는 잠긴 cfg people 의 도시로)
 NEWS_ST = ('sold', 'on', 'soon', 'tba', 'free', 'cancel', 'done')
 NEWS_FOLLOW = ('롯데', '가을야구', '야구대표', '축구대표', '부산아이파크', '해외파')
 NEWS_LIM = {'t': 60, 'lb': 8, 'v': 40, 'city': 12, 'note': 80, 'pre': 60, 'tk': 30, 'tv': 30, 'lg': 16, 'home': 20, 'away': 20, 'win': 20, 'img': 400, 'ab': 40, 'yt': 200}
@@ -1138,8 +1138,8 @@ def cmd_newsseal(a):
     import datetime as _dt
     out['updated'] = _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=9))).replace(microsecond=0).isoformat()
     raw = json.dumps(out, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
-    if len(raw) > 400 * 1024:
-        print(json.dumps({'ok': False, 'errors': [f'너무 큼 {len(raw)//1024}KB (400KB 이하)']}, ensure_ascii=False)); sys.exit(1)
+    if len(raw) > 1024 * 1024:   # v76: 400KB → 1MB(공연 · 전시 · 겨울 스포츠 늘림)
+        print(json.dumps({'ok': False, 'errors': [f'너무 큼 {len(raw)//1024}KB (1MB 이하)']}, ensure_ascii=False)); sys.exit(1)
     p = os.path.join(a.repo, 'news.json.enc')
     old = {}
     if os.path.exists(p):
