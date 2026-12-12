@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>만원버스 다같이</title>
+<meta name="description" content="손님 색깔에 맞춰 버스를 빼 주는 퍼즐 · 친구들과 같은 판으로 겨루기">
+<meta name="theme-color" content="#1e293b">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#0f172a;--panel:#1e293b;--line:#334155;--ink:#f8fafc;--mut:#94a3b8;--acc:#fbbf24;--ok:#22c55e;--bad:#ef4444;--lot:#334155;--lot2:#3b4a5f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+#hud{display:flex;align-items:center;gap:8px;padding:8px 10px;max-width:520px;width:100%;margin:0 auto}
+#hud .lv{font-weight:800;font-size:18px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hud .lv small{font-weight:600;color:var(--mut);font-size:13px;margin-left:6px}
+#timer{font-variant-numeric:tabular-nums;color:var(--acc);font-weight:700;min-width:44px;text-align:right}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-weight:700;font-size:14px;min-height:40px}
+.pill.on{background:var(--acc);color:#1e293b;border-color:var(--acc)}
+.ic{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:40px;height:40px;font-size:18px}
+#live{display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;max-width:520px;width:100%;margin:0 auto;scrollbar-width:none}
+#live:empty{display:none}
+.pc{flex:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:12px;min-width:84px}
+.pc b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px}
+.pc.me{border-color:var(--acc)}
+.pc .bar{height:5px;background:#0b1220;border-radius:3px;margin-top:3px;overflow:hidden}
+.pc .bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+#stage{flex:1;position:relative;max-width:520px;width:100%;margin:0 auto;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#tools{display:flex;gap:8px;justify-content:center;padding:8px 10px 10px;max-width:520px;width:100%;margin:0 auto;flex-wrap:wrap}
+#tools .pill small{opacity:.75;margin-left:4px}
+#tools .emo{font-size:20px;padding:6px 10px}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:rgba(15,23,42,.92);border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;white-space:nowrap}
+#toast.on{opacity:1}
+#cd{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:96px;font-weight:900;color:var(--acc);text-shadow:0 6px 24px rgba(0,0,0,.6);pointer-events:none;z-index:25}
+#cd[hidden]{display:none}
+#modal{position:fixed;inset:0;background:rgba(2,6,23,.72);display:flex;align-items:flex-end;justify-content:center;z-index:40}
+#modal[hidden]{display:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.card h2{margin:0 0 4px;font-size:22px}
+.card .sub{color:var(--mut);margin:0 0 14px;font-size:14px;line-height:1.5}
+.card label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.card input{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0b1220;color:var(--ink);padding:0 12px;font:inherit;font-size:16px}
+.big{display:block;width:100%;min-height:52px;border-radius:14px;background:var(--acc);color:#1e293b;font-weight:800;font-size:17px;margin-top:12px}
+.big.sec{background:#0b1220;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.code{font-size:40px;font-weight:900;letter-spacing:6px;text-align:center;color:var(--acc);margin:4px 0}
+.seg{display:flex;gap:6px;margin-top:6px}.seg button{flex:1;min-height:42px;border-radius:12px;background:#0b1220;border:1px solid var(--line);font-weight:700}
+.seg button.on{background:var(--acc);color:#1e293b;border-color:var(--acc)}
+.pl{list-style:none;margin:8px 0 0;padding:0}
+.pl li{display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px dashed var(--line);font-size:15px}
+.pl li .n{flex:1;font-weight:700}
+.pl li .s{color:var(--mut);font-size:13px}
+.pl li .rk{width:28px;text-align:center;font-weight:900;color:var(--acc)}
+.net{font-size:12px;color:var(--mut);text-align:center;margin-top:10px}
+.howto{margin:6px 0 0;padding-left:20px;line-height:1.7;font-size:14px;color:#cbd5e1}
+#emos{position:fixed;inset:0;pointer-events:none;z-index:20;overflow:hidden}
+#emos span{position:absolute;bottom:90px;font-size:34px;animation:fly 1.8s ease-out forwards}
+#emos span small{display:block;font-size:11px;text-align:center;color:#fff;text-shadow:0 1px 3px #000}
+@keyframes fly{from{transform:translateY(0);opacity:1}to{transform:translateY(-55vh);opacity:0}}
+</style>
+</head>
+<body>
+<header id="hud">
+  <div class="lv" id="lvl">레벨 1</div>
+  <div id="timer"></div>
+  <button class="pill" id="bTogether" type="button">👥 다같이</button>
+  <button class="ic" id="bMenu" type="button" aria-label="메뉴">☰</button>
+</header>
+<div id="live" aria-label="같이 하는 사람"></div>
+<div id="stage"><canvas id="cv" aria-label="버스 주차장"></canvas></div>
+<footer id="tools"></footer>
+<div id="toast" role="status"></div>
+<div id="cd" hidden></div>
+<div id="emos"></div>
+<div id="modal" hidden><div class="card" id="mcard"></div></div>
+<script>
+'use strict';
+/* ===== 만원버스 다같이 =====
+   규칙: 줄 선 손님 색깔에 맞는 버스를 눌러 주차장에서 빼면 정류장(칸 5개)으로 가서 손님을 태움 → 꽉 차면 출발.
+   앞길이 막힌 버스는 못 나감 · 정류장이 다 차고 맨 앞 손님이 탈 버스가 없으면 실패.
+   판은 씨앗(seed) 하나로 똑같이 만들어져서, 다같이 하기는 같은 판을 동시에 풀고 시간을 겨룸. */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL=[['#ef4444','●'],['#3b82f6','▲'],['#facc15','■'],['#22c55e','★'],['#a855f7','◆'],['#f97316','♥'],['#ec4899','✚'],['#14b8a6','☾']];
+const DIRS={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+const CAP={2:4,3:6};
+const DIFF={easy:[3,'쉬움'],normal:[8,'보통'],hard:[15,'어려움']};
+const LSK='mwbus-v1';
+let S={};try{S=JSON.parse(localStorage.getItem(LSK)||'{}')||{};}catch(e){S={};}
+S.lv=S.lv||1;S.best=S.best||{};S.snd=S.snd!==false;S.diff=S.diff||'normal';
+const saveS=()=>{try{localStorage.setItem(LSK,JSON.stringify(S));}catch(e){}};
+let ME_ID='';try{ME_ID=sessionStorage.getItem('mwbus-id')||'';}catch(e){}
+if(!ME_ID){ME_ID=Math.random().toString(36).slice(2,10);try{sessionStorage.setItem('mwbus-id',ME_ID);}catch(e){}}
+
+/* ---------- 씨앗 난수 · 판 만들기 ---------- */
+function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function params(lv){const W=Math.min(8,5+Math.floor((lv+1)/4)),H=Math.min(10,6+Math.floor(lv/3));
+ return{W,H,n:Math.min(Math.floor(W*H/3.2),4+Math.floor(lv*1.2)),nc:Math.min(8,3+Math.floor(lv/3)),bays:5};}
+function cellsOf(b){const o=[];for(let i=0;i<b.len;i++)o.push(b.ori==='h'?[b.x+i,b.y]:[b.x,b.y+i]);return o;}
+function frontOf(b){return b.dir==='r'?[b.x+b.len-1,b.y]:b.dir==='d'?[b.x,b.y+b.len-1]:[b.x,b.y];}
+function pathOf(b,W,H){const [dx,dy]=DIRS[b.dir];let [x,y]=frontOf(b);const o=[];for(;;){x+=dx;y+=dy;if(x<0||y<0||x>=W||y>=H)return o;o.push([x,y]);}}
+function simulate(order,q,B){const bays=[];let qi=0,oi=0;
+ for(let guard=0;guard<10000;guard++){
+  while(qi<q.length){const k=bays.findIndex(b=>b.col===q[qi]&&b.left>0);if(k<0)break;bays[k].left--;qi++;if(!bays[k].left)bays.splice(k,1);}
+  if(qi>=q.length)return true;
+  if(oi>=order.length||bays.length>=B)return false;
+  bays.push({col:order[oi].col,left:order[oi].cap});oi++;}
+ return false;}
+function makeQueue(order,K,R){const rem={};order.forEach(b=>rem[b.id]=b.cap);const open=[];let i=0;while(open.length<K&&i<order.length)open.push(order[i++]);const q=[];
+ while(open.length){const k=Math.floor(R()*open.length),b=open[k];const run=Math.min(rem[b.id],1+Math.floor(R()*3));for(let j=0;j<run;j++)q.push(b.col);rem[b.id]-=run;
+  if(!rem[b.id]){open.splice(k,1);if(i<order.length)open.push(order[i++]);}}
+ return q;}
+function tryGen(P,R){const {W,H}=P;const occ=new Int16Array(W*H).fill(-1);const buses=[];let att=0;
+ while(buses.length<P.n&&att<P.n*90){att++;const len=R()<0.55?2:3,ori=R()<0.5?'h':'v',dir=ori==='h'?(R()<0.5?'l':'r'):(R()<0.5?'u':'d');
+  const x=Math.floor(R()*(W-(ori==='h'?len-1:0))),y=Math.floor(R()*(H-(ori==='v'?len-1:0)));const b={id:buses.length,x,y,len,ori,dir,cap:CAP[len]};
+  if(!cellsOf(b).every(([cx,cy])=>occ[cy*W+cx]<0))continue;
+  if(!pathOf(b,W,H).every(([cx,cy])=>occ[cy*W+cx]<0))continue;
+  cellsOf(b).forEach(([cx,cy])=>occ[cy*W+cx]=b.id);buses.push(b);}
+ if(buses.length<Math.max(3,Math.floor(P.n*0.8)))return null;
+ const nc=Math.min(P.nc,buses.length);const cols=buses.map((_,i)=>i<nc?i:Math.floor(R()*nc));
+ for(let i=cols.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[cols[i],cols[j]]=[cols[j],cols[i]];}
+ buses.forEach((b,i)=>b.col=cols[i]);
+ const order=buses.slice().reverse();   /* 나중에 놓은 버스부터 빼면 반드시 풀림 */
+ for(let t=0;t<40;t++){const q=makeQueue(order,P.bays-1,R);if(simulate(order,q,P.bays))return{W,H,bays:P.bays,buses,queue:q,order:order.map(b=>b.id)};}
+ return null;}
+function gen(seed,lv){for(let t=0;t<80;t++){const L=tryGen(params(lv),rng(seed+t*7919));if(L){L.seed=seed;L.lv=lv;return L;}}
+ return gen(seed+1,Math.max(1,lv-1));}
+const soloSeed=lv=>lv*7919+1234567;
+
+/* ---------- 소리 ---------- */
+let AC=null;
+function sfx(k){if(!S.snd)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;
+ const N={go:[[520,.06],[780,.08]],bump:[[140,.12]],board:[[880+Math.random()*120,.04]],depart:[[392,.08],[523,.08],[659,.12]],win:[[523,.1],[659,.1],[784,.1],[1047,.25]],lose:[[330,.15],[262,.15],[196,.3]],tick:[[660,.08]]}[k]||[];
+ let o=0;for(const [f,d] of N){const os=AC.createOscillator(),g=AC.createGain();os.type=k==='bump'?'square':'triangle';os.frequency.value=f;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.18,t+o+.01);g.gain.exponentialRampToValueAtTime(.0001,t+o+d);os.connect(g).connect(AC.destination);os.start(t+o);os.stop(t+o+d+.02);o+=d*.9;}}catch(e){}}
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}};
+
+/* ---------- 게임 상태 ---------- */
+let G=null;            /* 지금 판 */
+const MODE={room:null}; /* 다같이 방에 있으면 room 정보 */
+function startLevel(L,opt={}){
+ const occ=new Int16Array(L.W*L.H).fill(-1);const lot=new Map();
+ L.buses.forEach(b0=>{const b=Object.assign({},b0,{anim:null});lot.set(b.id,b);cellsOf(b).forEach(([x,y])=>occ[y*L.W+x]=b.id);});
+ G={L,W:L.W,H:L.H,lot,occ,queue:L.queue.slice(),qi:0,B:L.bays,bays:new Array(L.bays).fill(null),fly:[],qShift:0,state:opt.wait?'wait':'play',
+  t0:0,ms:0,moves:0,extra:opt.extra??1,total:L.buses.length,gone:0,round:opt.round||null,lastTick:0,shake:0};
+ /* 혼자 하기는 첫 버스를 누를 때부터 시간 잼(설명 창 보는 동안 안 셈) */
+ layout();drawTools();updHud();}
+function soloLevel(){startLevel(gen(soloSeed(S.lv),S.lv));}
+
+/* ---------- 화면 배치 ---------- */
+const cv=$('#cv'),cx=cv.getContext('2d');let DPR=1,LY={};
+function layout(){const r=$('#stage').getBoundingClientRect();DPR=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(r.width*DPR);cv.height=Math.round(r.height*DPR);
+ if(!G)return;const Wp=r.width,Hp=r.height,pad=10;const qh=Math.max(46,Math.min(60,Hp*.085));const slotGap=6;const nB=G.bays.length;
+ const slotW=(Wp-pad*2-slotGap*(nB-1))/nB;const bh=Math.max(56,Math.min(78,slotW*1.05));
+ const gyTop=pad+qh+8+bh+14;const availH=Hp-gyTop-pad,availW=Wp-pad*2;const cell=Math.floor(Math.min(availW/G.W,availH/G.H));
+ const gw=cell*G.W,gh=cell*G.H;LY={Wp,Hp,pad,qh,qy:pad,by:pad+qh+8,bh,slotW,slotGap,cell,gx:Math.round((Wp-gw)/2),gy:Math.round(gyTop+(availH-gh)/2),gw,gh};}
+window.addEventListener('resize',()=>{layout();});
+const slotX=i=>LY.pad+i*(LY.slotW+LY.slotGap);
+function busRectLot(b){const c=LY.cell;return{x:LY.gx+b.x*c,y:LY.gy+b.y*c,w:(b.ori==='h'?b.len:1)*c,h:(b.ori==='v'?b.len:1)*c};}
+function slotRect(i){return{x:slotX(i)+3,y:LY.by+6,w:LY.slotW-6,h:LY.bh*.52};}
+
+/* ---------- 누르기 ---------- */
+cv.addEventListener('pointerdown',e=>{if(!G||G.state!=='play')return;const r=cv.getBoundingClientRect();const px=e.clientX-r.left,py=e.clientY-r.top;
+ const gx=Math.floor((px-LY.gx)/LY.cell),gy=Math.floor((py-LY.gy)/LY.cell);if(gx<0||gy<0||gx>=G.W||gy>=G.H)return;const id=G.occ[gy*G.W+gx];if(id>=0)tapBus(G.lot.get(id));});
+function tapBus(b){if(!b||b.anim)return;const now=performance.now();if(!G.t0)G.t0=now;const path=pathOf(b,G.W,G.H);let free=0;for(const [x,y] of path){if(G.occ[y*G.W+x]>=0)break;free++;}
+ if(free<path.length){b.anim={type:'bump',t0:now,dur:260+free*40,dist:free+.25};sfx('bump');buzz(15);return;}
+ const slot=G.bays.findIndex(s=>!s);if(slot<0){toast('정류장이 꽉 찼어요');b.anim={type:'bump',t0:now,dur:200,dist:.2};sfx('bump');return;}
+ cellsOf(b).forEach(([x,y])=>G.occ[y*G.W+x]=-1);G.lot.delete(b.id);G.moves++;
+ const from=busRectLot(b);const [dx,dy]=DIRS[b.dir];const c=LY.cell;const n=path.length+b.len+.6;
+ const exitR={x:from.x+dx*n*c,y:from.y+dy*n*c,w:from.w,h:from.h};const d1=Math.min(420,140+path.length*45),d2=320;
+ G.bays[slot]={id:b.id,col:b.col,cap:b.cap,left:b.cap,slot,anim:{type:'exit',t0:now,d1,d2,from,exitR},arrive:now+d1+d2,depart:0};
+ sfx('go');buzz(8);}
+function useExtra(){if(!G||G.state!=='play'||G.extra<=0)return;G.extra--;G.bays.push(null);layout();drawTools();toast('정류장 한 칸 늘었어요');}
+
+/* ---------- 한 판 돌리기(손님 타기 · 출발 · 끝) ---------- */
+function step(now){if(!G||G.state!=='play')return;G.ms=G.t0?now-G.t0:0;
+ for(let i=0;i<G.bays.length;i++){const s=G.bays[i];if(s&&s.depart&&now>=s.depart+380){G.bays[i]=null;G.gone++;onProgress();}}
+ if(now-G.lastTick>=75&&G.qi<G.queue.length){const col=G.queue[G.qi];
+  const k=G.bays.findIndex(s=>s&&!s.depart&&s.col===col&&s.left>0&&now>=s.arrive);
+  if(k>=0){const s=G.bays[k];s.left--;G.qi++;G.qShift+=1;G.lastTick=now;
+   G.fly.push({col,t0:now,dur:230,fx:qx(0),fy:qy(),tx:slotRect(k).x+slotRect(k).w/2,ty:slotRect(k).y+slotRect(k).h/2});sfx('board');
+   if(!s.left){s.depart=now+260;setTimeout(()=>sfx('depart'),260);}}}
+ /* 끝났나 */
+ const busy=G.bays.some(s=>s&&(now<s.arrive||s.depart))||G.fly.length;
+ if(!G.lot.size&&G.qi>=G.queue.length&&G.bays.every(s=>!s))return finish(true);
+ if(!busy&&G.qi<G.queue.length&&G.bays.every(s=>s)){const col=G.queue[G.qi];if(!G.bays.some(s=>s.col===col&&s.left>0))return finish(false);}}
+function finish(win){G.state=win?'win':'lose';const ms=Math.round(G.ms);sfx(win?'win':'lose');buzz(win?[30,40,30]:120);
+ if(MODE.room&&G.round){NET.send({t:'done',id:ME_ID,rid:G.round,win,ms,left:G.total-G.gone,total:G.total});ROOM.me.st='done';showResults();return;}
+ if(win){const k=String(S.lv);if(!S.best[k]||ms<S.best[k])S.best[k]=ms;S.lv++;saveS();}
+ setTimeout(()=>soloEnd(win,ms),win?500:300);}
+function onProgress(){if(MODE.room&&G.round)NET.send({t:'prog',id:ME_ID,rid:G.round,left:G.total-G.gone,total:G.total});drawTools();}
+
+/* ---------- 그리기 ---------- */
+const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
+const qSp=()=>Math.max(16,LY.qh*.36);
+const qx=i=>LY.pad+qSp()*.6+i*qSp();
+const qy=()=>LY.qy+LY.qh*.58;
+function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath();}
+function shade(hex,f){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const m=v=>Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));return`rgb(${m(r)},${m(g)},${m(b)})`;}
+function person(x,y,col,s){const [c,gl]=COL[col];cx.fillStyle=shade(c,-.25);rr(x-s*.42,y-s*.05,s*.84,s*.8,s*.3);cx.fill();cx.fillStyle=c;rr(x-s*.38,y-s*.02,s*.76,s*.7,s*.28);cx.fill();
+ cx.fillStyle='#fde7c8';cx.beginPath();cx.arc(x,y-s*.32,s*.27,0,7);cx.fill();cx.fillStyle='#fff';cx.font=`700 ${Math.round(s*.36)}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(gl,x,y+s*.32);}
+function busBody(x,y,w,h,col,dir,glyph){const [c,gl]=COL[col];const hz=w>=h;const r=Math.min(w,h)*.26;
+ cx.fillStyle='rgba(0,0,0,.28)';rr(x+2,y+3,w,h,r);cx.fill();
+ cx.fillStyle=shade(c,-.22);rr(x,y,w,h,r);cx.fill();cx.fillStyle=c;rr(x+2,y+2,w-4,h-5,r*.9);cx.fill();
+ /* 창문 줄 */
+ cx.fillStyle='rgba(255,255,255,.85)';
+ if(hz){const wy=y+h*.2,wh=h*.22;for(let i=0,n=Math.max(2,Math.round(w/(h*.55)));i<n;i++){const ww=(w-h*.5)/n;rr(x+h*.25+i*ww+1.5,wy,ww-3,wh,2);cx.fill();}}
+ else{const wx=x+w*.2,ww=w*.22;for(let i=0,n=Math.max(2,Math.round(h/(w*.55)));i<n;i++){const hh=(h-w*.5)/n;rr(wx,y+w*.25+i*hh+1.5,ww,hh-3,2);cx.fill();}}
+ /* 앞 방향 화살표 */
+ if(dir){cx.fillStyle='rgba(255,255,255,.95)';const cxm=x+w/2,cym=y+h/2,a=Math.min(w,h)*.2;const [dx,dy]=DIRS[dir];const fx=cxm+dx*(w/2-a*1.4),fy=cym+dy*(h/2-a*1.4);
+  cx.beginPath();cx.moveTo(fx+dx*a,fy+dy*a);cx.lineTo(fx-dy*a*.9-dx*a*.4,fy+dx*a*.9-dy*a*.4);cx.lineTo(fx+dy*a*.9-dx*a*.4,fy-dx*a*.9-dy*a*.4);cx.closePath();cx.fill();}
+ if(glyph!==false){cx.fillStyle='rgba(0,0,0,.35)';cx.beginPath();cx.arc(x+w/2,y+h/2+(hz?h*.12:0),Math.min(w,h)*.2,0,7);cx.fill();cx.fillStyle='#fff';cx.font=`800 ${Math.round(Math.min(w,h)*.26)}px sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(gl,x+w/2,y+h/2+(hz?h*.12:0)+1);}}
+function draw(now){const W=LY.Wp,H=LY.Hp;cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W,H);if(!G)return;
+ /* 줄 */
+ cx.fillStyle='#16233a';rr(LY.pad-4,LY.qy,W-LY.pad*2+8,LY.qh,12);cx.fill();
+ G.qShift*=.8;if(G.qShift<.01)G.qShift=0;
+ const sp=qSp(),vis=Math.floor((W-LY.pad*2-30)/sp);
+ for(let i=Math.min(vis,G.queue.length-G.qi)-1;i>=0;i--){const col=G.queue[G.qi+i];person(qx(i+G.qShift),qy(),col,sp*1.05);}
+ const more=G.queue.length-G.qi-vis;if(more>0){cx.fillStyle='#cbd5e1';cx.font='700 13px sans-serif';cx.textAlign='right';cx.textBaseline='middle';cx.fillText('+'+more,W-LY.pad-2,qy());}
+ /* 정류장 */
+ for(let i=0;i<G.bays.length;i++){const x=slotX(i);cx.strokeStyle='rgba(251,191,36,.55)';cx.setLineDash([5,4]);cx.lineWidth=1.5;rr(x,LY.by,LY.slotW,LY.bh,10);cx.stroke();cx.setLineDash([]);}
+ for(let i=0;i<G.bays.length;i++){const s=G.bays[i];if(!s)continue;const R=slotRect(i);let x=R.x,y=R.y,w=R.w,h=R.h,al=1;
+  if(s.anim&&s.anim.type==='exit'){const a=s.anim,t=now-a.t0;if(t<a.d1){const k=ease(t/a.d1);const f=a.from,e=a.exitR;busBody(f.x+(e.x-f.x)*k+3,f.y+(e.y-f.y)*k+3,f.w-6,f.h-6,s.col,null,true);continue;}
+   if(t<a.d1+a.d2){const k=ease((t-a.d1)/a.d2);const e=a.exitR;const sx=e.x+e.w/2,sy=e.y+e.h/2;x=sx+(R.x+R.w/2-sx)*k-w/2;y=sy+(R.y+R.h/2-sy)*k-h/2;}else s.anim=null;}
+  if(s.depart&&now>s.depart){const k=ease((now-s.depart)/380);y-=k*(LY.bh*.9);al=1-k;}
+  cx.globalAlpha=Math.max(0,al);busBody(x,y,w,h,s.col,'r',true);
+  /* 자리 점 */
+  const n=s.cap,dot=Math.min(9,(LY.slotW-12)/(n/2)/1.6),rows=2,per=Math.ceil(n/rows),sy0=R.y+R.h+8;
+  for(let j=0;j<n;j++){const rI=Math.floor(j/per),cI=j%per;const dx=R.x+R.w/2-(per-1)*dot*.8+cI*dot*1.6,dy=sy0+rI*dot*1.5;cx.beginPath();cx.arc(dx,dy,dot*.55,0,7);
+   cx.fillStyle=j<n-s.left?COL[s.col][0]:'rgba(148,163,184,.35)';cx.fill();}
+  cx.globalAlpha=1;}
+ /* 주차장 */
+ cx.fillStyle=getCss('--lot');rr(LY.gx-6,LY.gy-6,LY.gw+12,LY.gh+12,14);cx.fill();
+ cx.strokeStyle='rgba(255,255,255,.07)';cx.lineWidth=1;for(let x=1;x<G.W;x++){cx.beginPath();cx.moveTo(LY.gx+x*LY.cell,LY.gy);cx.lineTo(LY.gx+x*LY.cell,LY.gy+LY.gh);cx.stroke();}
+ for(let y=1;y<G.H;y++){cx.beginPath();cx.moveTo(LY.gx,LY.gy+y*LY.cell);cx.lineTo(LY.gx+LY.gw,LY.gy+y*LY.cell);cx.stroke();}
+ for(const b of G.lot.values()){const R=busRectLot(b);let ox=0,oy=0;if(b.anim&&b.anim.type==='bump'){const t=(now-b.anim.t0)/b.anim.dur;if(t>=1)b.anim=null;else{const k=t<.5?ease(t*2):ease((1-t)*2);const [dx,dy]=DIRS[b.dir];ox=dx*k*b.anim.dist*LY.cell;oy=dy*k*b.anim.dist*LY.cell;}}
+  busBody(R.x+3+ox,R.y+3+oy,R.w-6,R.h-6,b.col,b.dir,true);}
+ /* 날아가는 손님 */
+ G.fly=G.fly.filter(f=>{const t=(now-f.t0)/f.dur;if(t>=1)return false;const k=ease(t);const x=f.fx+(f.tx-f.fx)*k,y=f.fy+(f.ty-f.fy)*k-Math.sin(k*Math.PI)*24;person(x,y,f.col,qSp()*(1-k*.4));return true;});
+ if(G.state==='wait'){cx.fillStyle='rgba(15,23,42,.55)';cx.fillRect(0,0,W,H);}}
+const cssCache={};const getCss=k=>cssCache[k]||(cssCache[k]=getComputedStyle(document.documentElement).getPropertyValue(k).trim()||'#334155');
+function loop(now){step(now);draw(now);updTimer();requestAnimationFrame(loop);}
+
+/* ---------- 위아래 칸 ---------- */
+const fmt=ms=>{const s=ms/1000;return s<60?s.toFixed(1)+'초':Math.floor(s/60)+'분 '+Math.floor(s%60)+'초';};
+function updHud(){if(!G)return;const r=MODE.room&&G.round;$('#lvl').innerHTML=r?`같이 한 판 <small>${esc(DIFF[ROOM.diff][1])} · 방 ${esc(MODE.room)}</small>`:`레벨 ${S.lv}<small>버스 ${G.total}대</small>`;
+ $('#bTogether').classList.toggle('on',!!MODE.room);$('#bTogether').textContent=MODE.room?`👥 ${Object.keys(ROOM.pl).length}명`:'👥 다같이';}
+let lastT='';function updTimer(){const t=G&&G.state!=='wait'?fmt(G.state==='play'?G.ms:G.ms):'';if(t!==lastT){$('#timer').textContent=t;lastT=t;}}
+function drawTools(){const f=$('#tools');if(!G){f.innerHTML='';return;}
+ const inRound=MODE.room&&G.round;let h=`${inRound?'':'<button class="pill" type="button" data-a="retry">↻ 다시</button>'}<button class="pill" type="button" data-a="extra" aria-label="정류장 한 칸 늘리기" ${G.extra>0&&G.state==='play'?'':'disabled style="opacity:.45"'}>＋한 칸<small>${G.extra}</small></button>`;
+ if(MODE.room)h+=['👏','🔥','😱','😂'].map(e=>`<button class="pill emo" type="button" data-a="emo" data-e="${e}">${e}</button>`).join('');
+ f.innerHTML=h;}
+$('#tools').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b)return;const a=b.dataset.a;
+ if(a==='retry'){if(MODE.room&&G&&G.round){toast('같이 하는 판은 다시 못 해요 — 끝까지!');return;}soloLevel();}
+ if(a==='extra')useExtra();
+ if(a==='emo'){const now=Date.now();if(now-(window._emoT||0)<900)return;window._emoT=now;NET.send({t:'emo',id:ME_ID,e:b.dataset.e});}});
+let toastT=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1600);}
+function floatEmo(e,nick){const s=document.createElement('span');s.style.left=(10+Math.random()*75)+'%';s.innerHTML=`${esc(e)}<small>${esc(nick||'')}</small>`;$('#emos').appendChild(s);setTimeout(()=>s.remove(),1900);}
+
+/* ---------- 창(모달) ---------- */
+function modal(html){$('#mcard').innerHTML=html;$('#modal').hidden=false;}
+function closeModal(){$('#modal').hidden=true;}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&!MODE.lockModal)closeModal();});
+function soloEnd(win,ms){const lv=win?S.lv-1:S.lv;
+ modal(win?`<h2>🎉 레벨 ${lv} 깼어요!</h2><p class="sub">${fmt(ms)} · 버스 ${G.total}대 · 누른 수 ${G.moves}${S.best[String(lv)]===ms?' · 내 최고 기록':''}</p><button class="big" data-m="next">다음 레벨 ›</button><button class="big sec" data-m="together">👥 친구랑 같이 하기</button>`
+  :`<h2>😵 정류장이 꽉 찼어요</h2><p class="sub">맨 앞 손님이 탈 버스가 없어요. 손님 줄을 보고 같은 색 버스를 먼저 빼 보세요.</p><button class="big" data-m="retry">↻ 다시 하기</button>`);}
+function menu(){modal(`<h2>만원버스</h2><p class="sub">줄 선 손님 색깔에 맞는 버스를 빼 주세요.</p>
+ <ol class="howto"><li>버스를 누르면 화살표 쪽으로 나가요 (앞이 막히면 못 나가요)</li><li>나간 버스는 위 정류장(5칸)에 서서 <b>같은 색 손님</b>을 태워요</li><li>자리가 다 차면 출발! 버스를 다 보내면 깨요</li><li>정류장이 꽉 찼는데 맨 앞 손님이 탈 버스가 없으면 실패</li></ol>
+ <div class="row"><button class="big sec" data-m="snd">${S.snd?'🔊 소리 켜짐':'🔇 소리 꺼짐'}</button><button class="big sec" data-m="lv1">레벨 1부터</button></div>
+ <p class="net">지금 레벨 ${S.lv} · 기록은 이 폰에만 저장돼요</p><button class="big" data-m="close">계속하기</button>`);}
+$('#bMenu').addEventListener('click',menu);
+$('#mcard').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;
+ if(m==='next'||m==='retry'){closeModal();soloLevel();}
+ else if(m==='close')closeModal();
+ else if(m==='snd'){S.snd=!S.snd;saveS();menu();}
+ else if(m==='lv1'){S.lv=1;saveS();closeModal();soloLevel();}
+ else if(m==='together')openTogether();
+ else if(m==='create')roomCreate();
+ else if(m==='join')roomJoin();
+ else if(m==='share')shareRoom();
+ else if(m==='diff'){ROOM.diff=b.dataset.v;S.diff=ROOM.diff;saveS();lobby();}
+ else if(m==='start')roomStart();
+ else if(m==='leave')roomLeave();
+ else if(m==='lobby')lobby();});
+
+/* ---------- 다같이: 통신 ----------
+   무료 공개 MQTT 중계(웹소켓)로 같은 방 사람끼리 짧은 글을 주고받음. 방 번호를 아는 사람만 들어옴(이름·점수만 오감).
+   시험용으로 ?net=bc 면 같은 브라우저 탭끼리(BroadcastChannel)만. */
+const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const MQTT_JS='https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js';
+const NET={kind:'',ok:false,room:'',cb:null,cli:null,bc:null,
+ status(s){this.ok=s==='on';const e=document.getElementById('netst');if(e)e.textContent={on:'🟢 연결됨',try:'🟡 연결하는 중…',off:'🔴 연결이 안 돼요 — 와이파이·데이터를 확인해 주세요'}[s]||'';},
+ async open(room,cb){this.close();this.room=room;this.cb=cb;const q=new URLSearchParams(location.search);
+  if(q.get('net')==='bc'){this.kind='bc';this.bc=new BroadcastChannel('mwbus-'+room);this.bc.onmessage=e=>cb(e.data,false);this.status('on');return;}
+  this.kind='mqtt';this.status('try');
+  try{await loadScript(MQTT_JS);}catch(e){this.status('off');return;}
+  const list=q.get('broker')?[q.get('broker')]:BROKERS;const base='mwbus/v1/'+room;
+  for(const url of list){if(this.room!==room)return;const ok=await new Promise(res=>{let done=false;
+    const c=window.mqtt.connect(url,{clientId:'mw_'+ME_ID+'_'+Math.random().toString(36).slice(2,6),clean:true,connectTimeout:6000,reconnectPeriod:3000,keepalive:30,
+     will:{topic:base,payload:JSON.stringify({t:'bye',id:ME_ID}),qos:0,retain:false}});
+    const fail=()=>{if(done)return;done=true;try{c.end(true);}catch(e){}res(false);};const tm=setTimeout(fail,7000);
+    c.on('connect',()=>{if(done){this.status('on');return;}done=true;clearTimeout(tm);this.cli=c;this.base=base;c.subscribe([base,base+'/r'],{qos:0});this.status('on');res(true);});
+    c.on('message',(tp,buf,pk)=>{let m;try{m=JSON.parse(buf.toString());}catch(e){return;}if(this.cli===c)cb(m,!!(pk&&pk.retain));});
+    c.on('offline',()=>{if(this.cli===c)this.status('try');});c.on('error',()=>{if(!done)fail();});});
+   if(ok)return;}
+  this.status('off');},
+ send(m,o={}){if(!this.room)return;m.ts=Date.now();
+  if(this.kind==='bc'){try{this.bc.postMessage(m);}catch(e){}if(o.retain){try{localStorage.setItem('mwbus-r-'+this.room,JSON.stringify(m));}catch(e){}}this.cb&&this.cb(m,false);return;}
+  if(this.cli&&this.cli.connected)this.cli.publish(this.base+(o.retain?'/r':''),JSON.stringify(m),{qos:0,retain:!!o.retain});},
+ close(){try{this.cli&&this.cli.end(true);}catch(e){}try{this.bc&&this.bc.close();}catch(e){}this.cli=null;this.bc=null;this.room='';this.ok=false;}};
+function loadScript(src){if(window.mqtt)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=()=>res();s.onerror=()=>rej();document.head.appendChild(s);});}
+
+/* ---------- 다같이: 방 ---------- */
+const ROOM={pl:{},me:{},diff:S.diff,cur:null,results:{},hbT:0};
+const newCode=()=>{const a='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s;};
+const nickOk=()=>{const i=document.getElementById('nick');const n=(i?i.value:S.nick||'').trim().slice(0,10);if(!n){toast('이름을 적어 주세요');i&&i.focus();return '';}S.nick=n;saveS();return n;};
+function openTogether(){if(MODE.room)return lobby();const code=new URLSearchParams(location.search).get('room')||'';
+ modal(`<h2>👥 다같이 하기</h2><p class="sub">방을 만들어 링크를 보내면, 같은 판을 동시에 풀어서 누가 빨리 깨는지 겨뤄요.</p>
+ <label for="nick">내 이름 (방에서 보여요)</label><input id="nick" maxlength="10" value="${esc(S.nick||'')}" placeholder="예: 버스왕" autocomplete="off">
+ <button class="big" data-m="create">방 만들기</button>
+ <label for="code">받은 방 번호로 들어가기</label><div class="row"><input id="code" maxlength="6" value="${esc(code)}" placeholder="예: K7P2Q" autocomplete="off" style="text-transform:uppercase"><button class="big sec" data-m="join" style="margin-top:0;flex:.5">들어가기</button></div>`);}
+function roomCreate(){const n=nickOk();if(!n)return;enterRoom(newCode(),n);}
+function roomJoin(){const n=nickOk();if(!n)return;const c=(document.getElementById('code').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length<4){toast('방 번호를 확인해 주세요');return;}enterRoom(c,n);}
+function enterRoom(code,nick){MODE.room=code;ROOM.pl={};ROOM.results={};ROOM.cur=null;ROOM.me={id:ME_ID,nick,st:'lobby',left:0,total:0};ROOM.pl[ME_ID]=Object.assign({},ROOM.me,{seen:Date.now()});
+ const u=new URL(location.href);u.searchParams.set('room',code);history.replaceState(null,'',u);
+ NET.open(code,onNet).then(()=>{hb();if(NET.kind==='bc'){try{const r=JSON.parse(localStorage.getItem('mwbus-r-'+code)||'null');if(r&&r.t==='start')ROOM.diff=r.diff||ROOM.diff;}catch(e){}}});
+ clearInterval(ROOM.hbT);ROOM.hbT=setInterval(()=>{hb();prune();},8000);lobby();updHud();drawTools();}
+function hb(){NET.send({t:'hb',id:ME_ID,nick:ROOM.me.nick,st:ROOM.me.st,left:G?G.total-G.gone:0,total:G?G.total:0,rid:ROOM.cur&&ROOM.cur.rid});}
+function prune(){const now=Date.now();for(const [k,p] of Object.entries(ROOM.pl))if(k!==ME_ID&&now-p.seen>26000)delete ROOM.pl[k];renderLive();if(!$('#modal').hidden&&MODE.view==='lobby')lobby();updHud();}
+function roomLeave(){clearInterval(ROOM.hbT);NET.send({t:'bye',id:ME_ID});NET.close();MODE.room=null;MODE.lockModal=false;const u=new URL(location.href);u.searchParams.delete('room');history.replaceState(null,'',u);
+ $('#live').innerHTML='';closeModal();soloLevel();updHud();}
+function shareRoom(){const u=new URL(location.href);u.search='';u.searchParams.set('room',MODE.room);const url=u.toString();const text=`만원버스 같이 하자! 방 번호 ${MODE.room}`;
+ if(navigator.share)navigator.share({title:'만원버스 다같이',text,url}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(text+' '+url).then(()=>toast('링크를 복사했어요'),()=>toast(url));}}
+function lobby(){MODE.view='lobby';const pl=Object.values(ROOM.pl);
+ modal(`<h2>👥 방 ${esc(MODE.room)}</h2><p class="sub">이 번호(또는 링크)를 친구에게 보내세요. 다 들어오면 아무나 「다같이 시작」을 누르면 돼요.</p>
+ <div class="code">${esc(MODE.room)}</div><button class="big sec" data-m="share">🔗 링크 보내기</button>
+ <label>난이도</label><div class="seg">${Object.entries(DIFF).map(([k,[,l]])=>`<button type="button" data-m="diff" data-v="${k}" class="${ROOM.diff===k?'on':''}">${l}</button>`).join('')}</div>
+ <label>들어온 사람 ${pl.length}명</label><ul class="pl">${pl.map(p=>`<li><span class="n">${esc(p.nick)}${p.id===ME_ID?' (나)':''}</span><span class="s">${p.st==='play'?'푸는 중':p.st==='done'?'끝':'기다리는 중'}</span></li>`).join('')}</ul>
+ <button class="big" data-m="start">🚌 다같이 시작</button><div class="row"><button class="big sec" data-m="leave">방 나가기</button></div><p class="net" id="netst"></p>`);
+ NET.status(NET.ok?'on':(NET.kind?'try':'try'));}
+function roomStart(){if(!NET.ok){toast('아직 연결 중이에요');return;}const lv=DIFF[ROOM.diff][0];const rid=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+ const seed=Math.floor(Math.random()*1e9);const m={t:'start',rid,seed,lv,diff:ROOM.diff,by:ROOM.me.nick};NET.send(m,{retain:true});}
+function beginRound(m){if(ROOM.cur&&ROOM.cur.rid===m.rid)return;if(G&&G.round&&G.state==='play'&&ROOM.cur&&ROOM.cur.rid!==m.rid&&ROOM.cur.rid>m.rid)return;
+ ROOM.cur={rid:m.rid,seed:m.seed,lv:m.lv,by:m.by};ROOM.diff=m.diff||ROOM.diff;ROOM.results={};for(const p of Object.values(ROOM.pl)){p.st='play';p.left=0;p.total=0;}
+ MODE.lockModal=false;closeModal();startLevel(gen(m.seed,m.lv),{wait:true,round:m.rid,extra:1});ROOM.me.st='play';updHud();renderLive();
+ let n=3;const cd=$('#cd');cd.hidden=false;cd.textContent=n;sfx('tick');toast(`${m.by||'누군가'} 님이 시작했어요`);
+ const it=setInterval(()=>{n--;if(n>0){cd.textContent=n;sfx('tick');}else{clearInterval(it);cd.textContent='출발!';sfx('go');setTimeout(()=>cd.hidden=true,600);if(G&&G.round===m.rid){G.state='play';G.t0=performance.now();hb();}}},800);}
+function onNet(m,retained){if(!m||!m.t||!MODE.room)return;const now=Date.now();
+ if(m.t==='bye'){if(m.id!==ME_ID)delete ROOM.pl[m.id];renderLive();updHud();if(MODE.view==='lobby'&&!$('#modal').hidden)lobby();return;}
+ if(m.id){const p=ROOM.pl[m.id]||(ROOM.pl[m.id]={id:m.id,nick:'?',st:'lobby',left:0,total:0});p.seen=now;if(m.nick)p.nick=String(m.nick).slice(0,10);
+  if(m.t==='hb'){if(m.id!==ME_ID){p.st=m.st;p.left=m.left;p.total=m.total;}}}
+ if(m.t==='start'){if(retained){ROOM.diff=m.diff||ROOM.diff;if(MODE.view==='lobby'&&!$('#modal').hidden)lobby();return;}beginRound(m);return;}
+ if(m.t==='prog'&&ROOM.cur&&m.rid===ROOM.cur.rid){const p=ROOM.pl[m.id];if(p){p.left=m.left;p.total=m.total;p.st='play';}}
+ if(m.t==='done'&&ROOM.cur&&m.rid===ROOM.cur.rid){ROOM.results[m.id]={win:m.win,ms:m.ms,left:m.left,total:m.total};const p=ROOM.pl[m.id];if(p){p.st='done';p.left=m.left;p.total=m.total;}if(MODE.view==='results'&&!$('#modal').hidden)showResults();}
+ if(m.t==='emo'){const p=ROOM.pl[m.id];floatEmo(String(m.e||'').slice(0,4),p&&p.nick);}
+ renderLive();updHud();if(m.t==='hb'&&MODE.view==='lobby'&&!$('#modal').hidden)lobby();}
+function renderLive(){const el=$('#live');if(!MODE.room){el.innerHTML='';return;}const pl=Object.values(ROOM.pl);
+ el.innerHTML=pl.map(p=>{const r=ROOM.results[p.id];const tot=p.total||(G&&G.total)||1;const done=p.total?p.total-p.left:0;const pct=r&&r.win?100:Math.round(100*done/tot);
+  return`<div class="pc${p.id===ME_ID?' me':''}"><b>${r?(r.win?'🏁 ':'💥 '):''}${esc(p.nick)}</b><span>${r?(r.win?fmt(r.ms):'실패'):p.st==='play'?`${done}/${tot}대`:'대기'}</span><div class="bar"><i style="width:${pct}%"></i></div></div>`;}).join('');}
+function rankList(){const pl=Object.values(ROOM.pl).map(p=>({p,r:ROOM.results[p.id]}));
+ pl.sort((a,b)=>{const A=a.r,B=b.r;if(A&&A.win&&B&&B.win)return A.ms-B.ms;if(A&&A.win)return-1;if(B&&B.win)return 1;const la=A?A.left:(a.p.left||999),lb=B?B.left:(b.p.left||999);if(!!A!==!!B)return A?-1:1;return la-lb;});return pl;}
+function showResults(){MODE.view='results';const L=rankList();const allDone=L.every(x=>x.r);
+ modal(`<h2>${allDone?'🏆 결과':'⏳ 다른 사람 기다리는 중…'}</h2><p class="sub">${allDone?'다 끝났어요!':'끝난 사람부터 순위가 보여요.'}</p>
+ <ul class="pl">${L.map((x,i)=>`<li><span class="rk">${x.r?(x.r.win?['🥇','🥈','🥉'][i]||i+1:'💥'):'…'}</span><span class="n">${esc(x.p.nick)}${x.p.id===ME_ID?' (나)':''}</span><span class="s">${x.r?(x.r.win?fmt(x.r.ms):`버스 ${x.r.left}대 남음`):`${(x.p.total||0)-(x.p.left||0)}/${x.p.total||'?'}대`}</span></li>`).join('')}</ul>
+ <button class="big" data-m="start">🚌 한 판 더</button><button class="big sec" data-m="lobby">방으로</button>`);}
+
+/* ---------- 시작 ---------- */
+function boot(){layout();soloLevel();requestAnimationFrame(loop);
+ if(new URLSearchParams(location.search).get('room'))openTogether();
+ else if(!S.seen){S.seen=1;saveS();menu();}
+ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});}
+$('#bTogether').addEventListener('click',openTogether);
+window.addEventListener('beforeunload',()=>{if(MODE.room)NET.send({t:'bye',id:ME_ID});});
+window.__mw={get G(){return G},gen,simulate,params,tapBus,ROOM,NET,soloSeed};
+boot();
+</script>
+</body>
+</html>
