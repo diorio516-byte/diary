@@ -26,6 +26,7 @@ def settings():
 
 
 def keys(repo):
+    ghsync.rekey_recover(repo)  # 열쇠 바꾸기가 중간에 꺼졌으면 먼저 되돌린다
     k = json.load(open(os.path.join(repo, 'k.json')))
     got = ghsync.try_keys(settings()['pw'], k)
     if not got:

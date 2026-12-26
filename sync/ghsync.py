@@ -137,6 +137,7 @@ def new_keyfile(pw):
 
 
 def keys_for(s, repo):
+    rekey_recover(repo)   # 지난번 열쇠 바꾸기가 중간에 꺼졌으면 먼저 되돌린다
     kp = os.path.join(repo, 'k.json')
     if not os.path.exists(kp):
         die('k.json 없음(keyfile 먼저)')
@@ -148,17 +149,157 @@ def keys_for(s, repo):
     if not old:
         die('비밀번호가 k.json과 맞지 않음(설정 문서의 비밀번호를 바꿨다면 「이전 비밀번호:」 줄에 예전 것을 적어야 함)')
     k2, aes, mac = new_keyfile(s['pw'])
-    n = 0
-    for p in glob.glob(os.path.join(repo, '**', '*.enc'), recursive=True):
-        with open(p, 'rb') as f:
-            data = open_bytes(old[0], f.read())
-        with open(p, 'wb') as f:
-            f.write(seal_bytes(aes, mac, data))
-        n += 1
-    with open(kp, 'w') as f:
-        json.dump(k2, f)
+    n = rekey_all(repo, old, (aes, mac), k2)
     print(json.dumps({'rekeyed': n, 'note': '새 비밀번호로 다시 잠금. 두 폰은 새 비밀번호를 한 번 넣어야 함'}, ensure_ascii=False))
     return aes, mac
+
+
+# ---------- 열쇠 바꾸기(안전판) ----------
+# 순서: ① 전부 옛 열쇠로 풀어 보기 → ② 임시 자리에 새로 잠근 사본 만들기 → ③ 사본 전부 새 열쇠로 풀어 내용 대조
+#       → ④ 한꺼번에 갈아 끼우기(k.json 은 맨 마지막) → ⑤ 다시 전부 확인. 어디서든 실패하면 옛것 그대로 되돌린다.
+# 중간에 꺼지면(전원 · 창 닫힘) 다음 명령이 keys_for() 첫 줄에서 rekey_recover() 로 먼저 되돌린다.
+REKEY_SKIP = ('work', 'node_modules')   # 점(.)으로 시작하는 폴더는 원래 안 봄 · work/ 엔 다른 열쇠로 잠근 바로 공유 사본이 있을 수 있음
+
+
+def rekey_dir(repo):
+    g = os.path.join(repo, '.git')
+    return os.path.join(g, 'hj-rekey') if os.path.isdir(g) else os.path.join(repo, '.hj-rekey')   # .git 안이면 git add -A 에도 안 실림
+
+
+def rekey_lock(repo):
+    """같은 저장소에서 둘이 동시에 바꾸거나, 바꾸는 중인 것을 다른 명령이 되돌리지 않게. 꺼진 프로그램의 자물쇠는 저절로 풀린다."""
+    import fcntl
+    f = open(rekey_dir(repo) + '.lock', 'w')
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        die('다른 명령이 지금 열쇠를 바꾸는 중 — 끝난 뒤 다시')
+    return f
+
+
+def rekey_files(repo):
+    out = []
+    for root, dirs, files in os.walk(repo):
+        if root == repo:
+            dirs[:] = [d for d in dirs if d not in REKEY_SKIP]
+        dirs[:] = sorted(d for d in dirs if not d.startswith('.'))
+        out += [os.path.relpath(os.path.join(root, f), repo) for f in sorted(files) if f.endswith('.enc')]
+    return out
+
+
+def _rd(p):
+    with open(p, 'rb') as f:
+        return f.read()
+
+
+def _wr(p, b):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'wb') as f:
+        f.write(b); f.flush(); os.fsync(f.fileno())
+
+
+def _sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def _rekey_restore(repo, d, names):
+    """옛 사본으로 되돌린다. 우리가 바꾼 것(새 사본과 같은 것)만 손대고, 그 사이 남이 고친 파일은 건드리지 않는다. 여러 번 불러도 같다."""
+    left = []
+    for n in names:
+        o, w, live = os.path.join(d, 'old', n), os.path.join(d, 'sum', n), os.path.join(repo, n)
+        want_old, want_new = _rd(w).decode().split()
+        now = _sha(_rd(live)) if os.path.exists(live) else ''
+        if now == want_old:
+            continue
+        if now not in ('', want_new):
+            left.append(n); continue
+        tmp = os.path.join(d, 'tmp', n)
+        _wr(tmp, _rd(o)); os.replace(tmp, live)
+    return left
+
+
+def rekey_recover(repo):
+    if not os.path.isdir(rekey_dir(repo)):
+        return None
+    with rekey_lock(repo):
+        return _rekey_recover(repo)
+
+
+def _rekey_recover(repo):
+    import shutil
+    d = rekey_dir(repo)
+    j = os.path.join(d, 'journal.json')
+    did = 'cleaned'
+    if os.path.exists(j):
+        J = json.loads(_rd(j))
+        if J['state'] == 'swap':
+            left = _rekey_restore(repo, d, J['names'])
+            if left:
+                die('열쇠 바꾸기가 중간에 멈췄고, 그 사이 바뀐 파일이 있어 자동으로 못 되돌림: ' + ', '.join(left[:5]) + f' (옛 사본: {d}/old)')
+            _journal(d, 'restored', J['names'])
+            did = 'rolled-back'
+    shutil.rmtree(d)
+    print(json.dumps({'rekeyRecovered': did, 'note': '지난 열쇠 바꾸기가 끝나지 않아 바꾸기 전으로 되돌림' if did == 'rolled-back' else '지난 임시 사본만 치움'}, ensure_ascii=False), file=sys.stderr)
+    return did
+
+
+def _journal(d, state, names):
+    t = os.path.join(d, 'journal.tmp')
+    _wr(t, json.dumps({'state': state, 'names': names}).encode()); os.replace(t, os.path.join(d, 'journal.json'))
+
+
+def rekey_all(repo, old, new, k2):
+    with rekey_lock(repo):
+        return _rekey_all(repo, old, new, k2)
+
+
+def _rekey_all(repo, old, new, k2):
+    import shutil
+    d = rekey_dir(repo)
+    names = rekey_files(repo)
+    bad = []
+    for n in names:                                                    # ① 아무것도 쓰기 전에 전부 풀어 보기
+        try:
+            open_bytes(old[0], _rd(os.path.join(repo, n)))
+        except Exception:
+            bad.append(n)
+    if bad:
+        die(f'열쇠를 바꾸지 않음(그대로 둠) — 옛 비밀번호로 안 풀리는 파일 {len(bad)}개: ' + ', '.join(bad[:5]))
+    allnames = names + ['k.json']                                       # k.json 은 맨 마지막에 바뀐다
+    swapping = False
+    try:
+        for n in allnames:                                              # ② 사본 만들기
+            b = _rd(os.path.join(repo, n))
+            c = json.dumps(k2).encode() if n == 'k.json' else seal_bytes(new[0], new[1], open_bytes(old[0], b))
+            _wr(os.path.join(d, 'old', n), b)
+            _wr(os.path.join(d, 'new', n), c)
+            _wr(os.path.join(d, 'sum', n), (_sha(b) + ' ' + _sha(c)).encode())
+        for n in names:                                                 # ③ 디스크에 적힌 사본을 다시 읽어 내용 대조
+            if open_bytes(new[0], _rd(os.path.join(d, 'new', n))) != open_bytes(old[0], _rd(os.path.join(d, 'old', n))):
+                raise RuntimeError('사본 내용이 다름: ' + n)
+        for n in allnames:                                              #    그 사이 누가 고쳤으면 멈춤
+            if _sha(_rd(os.path.join(repo, n))) != _rd(os.path.join(d, 'sum', n)).decode().split()[0]:
+                raise RuntimeError('바꾸는 사이 파일이 달라짐: ' + n)
+        if rekey_files(repo) != names:
+            raise RuntimeError('바꾸는 사이 파일이 늘거나 줄었음')
+        _journal(d, 'swap', allnames); swapping = True                  # ④ 여기부터는 꺼져도 다음에 되돌릴 수 있음
+        for n in allnames:
+            os.replace(os.path.join(d, 'new', n), os.path.join(repo, n))
+        for n in names:                                                 # ⑤ 바뀐 뒤 전부 다시 확인
+            open_bytes(new[0], _rd(os.path.join(repo, n)))
+        _journal(d, 'done', allnames); swapping = False
+    except BaseException as e:
+        left = _rekey_restore(repo, d, allnames) if swapping else []
+        if left:
+            die(f'열쇠 바꾸기 실패({type(e).__name__}: {e}) · 되돌리지 못한 파일: ' + ', '.join(left[:5]) + f' (옛 사본: {d}/old)')
+        if swapping:
+            _journal(d, 'restored', allnames)   # 되돌린 뒤 치우다 꺼져도 다시 되돌리려 하지 않게
+        shutil.rmtree(d, ignore_errors=True)
+        if not isinstance(e, Exception):
+            raise
+        die(f'열쇠를 바꾸지 않음(바꾸기 전으로 되돌림) — {type(e).__name__}: {e}')
+    shutil.rmtree(d, ignore_errors=True)
+    return len(names)
 
 
 def write_if_changed(path, data):
@@ -205,6 +346,7 @@ def cmd_clone(a):
 
 def cmd_push(a):
     s = load_settings(a.settings)
+    rekey_recover(a.repo)   # 반쯤 바뀐 파일을 올리지 않게
     git(a.repo, 'add', '-A')
     st = git(a.repo, 'status', '--porcelain')
     if st.strip():

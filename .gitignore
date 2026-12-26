@@ -16,3 +16,28 @@ venv/
 # v18 매주 쌓이는 자료: 풀린 누적 파일(lib/world)은 올리지 않는다
 lib.json
 world.json
+
+# ── 평문 막기(자료 이름이 늘어도 빠지지 않게 「전부 막고, 공개해도 되는 것만 연다」) ──
+# 잠긴 *.enc 는 여기에 안 걸린다. 화면 · 자료의 풀린 사본이 저장소 맨 위에 생겨도 git add -A 에 실리지 않는다.
+/*.json
+!/k.json
+/*.html
+!/index.html
+/wp/*
+!/wp/*.enc
+/wsb/*
+!/wsb/*.enc
+/wst/*
+!/wst/*.enc
+/p/*
+!/p/*.enc
+/dev/src*
+!/dev/src.tgz.enc
+!/dev/srcbox.py
+# 토큰 · 비밀번호를 다루다 생기는 임시 파일
+*.pem
+newpw*
+토큰잠그기*
+cfg.json.enc.before
+.hj-rekey/
+.hj-rekey.lock
