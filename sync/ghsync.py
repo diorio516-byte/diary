@@ -491,6 +491,8 @@ def cmd_cfg(a):
         cfg['ntfy'] = {'server': 'https://ntfy.sh', 'j': 'hj-' + os.urandom(12).hex(), 'h': 'hj-' + os.urandom(12).hex()}
     if old.get('people'):  # v72 두 사람 이름 · 도시도 그대로
         cfg['people'] = old['people']
+    for k in old:  # 12/27 나중에 생긴 칸(AI 채널 aibox 등)도 토큰을 바꿀 때 지우지 않는다
+        cfg.setdefault(k, old[k])
     raw = json.dumps(cfg, ensure_ascii=False, sort_keys=True).encode('utf-8')
     changed = write_if_changed(cfg_path(a.repo), seal_bytes(aes, mac, raw))
     print(json.dumps({'cfg': ('new' if not old else 'updated') if changed else 'same', 'tokenExp': cfg['sync']['tokenExp'],
