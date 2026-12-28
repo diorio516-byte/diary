@@ -19,8 +19,9 @@ async function key(){if(!KEY)KEY=await readKey();return KEY;}
 async function encBytes(url,fresh){
  const c=await caches.open(ENC);
  if(!fresh){const hit=await c.match(url);if(hit)return hit.arrayBuffer();}
- try{const r=await fetch(url,{cache:'no-cache'});if(r.ok){await c.put(url,r.clone());return r.arrayBuffer();}if(r.status===404){return null;}}catch(e){}
- const hit=await c.match(url);return hit?hit.arrayBuffer():null;}
+ try{const r=await fetch(url,{cache:'no-cache'});if(r.ok){const cp=new Headers(r.headers);const buf=await r.arrayBuffer();   // 다 받은 새것은 저장이 안 돼도(폰 공간 부족 등) 그대로 보여 준다
+   try{await c.put(url,new Response(buf.slice(0),{headers:cp}));}catch(e){try{await c.delete(url);await c.put(url,new Response(buf.slice(0),{headers:cp}));}catch(e2){}}return buf;}if(r.status===404){return null;}}catch(e){}
+ const hit=await c.match(url);if(!hit)return null;const old=await hit.arrayBuffer();if(fresh)old.stale=true;return old;}
 async function open(buf,k){return crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(buf.slice(0,12))},k,buf.slice(12));}
 
 async function protectedResponse(rel){
@@ -28,7 +29,7 @@ async function protectedResponse(rel){
  const fresh=!/^p\//.test(rel);                       // 사진은 한 번 받으면 그대로, 기록·화면은 새것 먼저
  const buf=await encBytes(self.location.origin+BASE+rel+'.enc',fresh);
  if(!buf)return new Response('missing',{status:404});
- try{const pt=await open(buf,k);const ext=rel.split('.').pop();return new Response(pt,{headers:{'Content-Type':TYPES[ext]||'application/octet-stream','Cache-Control':'no-store'}});}
+ try{const pt=await open(buf,k);const ext=rel.split('.').pop();return new Response(buf.stale&&rel==='app.html'?new Blob([pt,'<script>window.__stale=1</script>']):pt,{headers:{'Content-Type':TYPES[ext]||'application/octet-stream','Cache-Control':'no-store'}});}
  catch(e){KEY=null;return new Response('locked',{status:403});}}
 
 async function appOrLock(req){
