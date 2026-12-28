@@ -23,6 +23,7 @@ world.json
 !/k.json
 /*.html
 !/index.html
+!/fix.html
 /wp/*
 !/wp/*.enc
 /wsb/*

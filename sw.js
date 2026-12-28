@@ -19,17 +19,19 @@ async function key(){if(!KEY)KEY=await readKey();return KEY;}
 async function encBytes(url,fresh){
  const c=await caches.open(ENC);
  if(!fresh){const hit=await c.match(url);if(hit)return hit.arrayBuffer();}
- try{const r=await fetch(url,{cache:'no-cache'});if(r.ok){const cp=new Headers(r.headers);const buf=await r.arrayBuffer();   // 다 받은 새것은 저장이 안 돼도(폰 공간 부족 등) 그대로 보여 준다
+ for(let n=0;n<(/\/app\.html\.enc$/.test(url)?2:1);n++)try{const r=await fetch(n?url+'?r='+Date.now():url,{cache:n?'no-store':'no-cache'});if(r.ok){const cp=new Headers(r.headers);const buf=await r.arrayBuffer();   // 다 받은 새것은 저장이 안 돼도(폰 공간 부족 등) 그대로 보여 준다
    try{await c.put(url,new Response(buf.slice(0),{headers:cp}));}catch(e){try{await c.delete(url);await c.put(url,new Response(buf.slice(0),{headers:cp}));}catch(e2){}}return buf;}if(r.status===404){return null;}}catch(e){}
  const hit=await c.match(url);if(!hit)return null;const old=await hit.arrayBuffer();if(fresh)old.stale=true;return old;}
 async function open(buf,k){return crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(buf.slice(0,12))},k,buf.slice(12));}
 
+// 새 화면을 끝내 못 받아 옛 사본을 보여 줄 때: 어떤 옛 판이든 띠가 보이게 여기서 붙인다
+const STALE='<script>window.__stale=1;addEventListener("load",()=>{const a=document.createElement("a");a.id="swold";a.href="fix.html";a.textContent="옛 화면이에요 · 눌러서 새 화면 받기";a.style.cssText="position:fixed;left:12px;right:12px;bottom:96px;z-index:99999;padding:15px;border-radius:14px;background:#12203a;color:#fff;font:700 16px system-ui;text-align:center;text-decoration:none";document.body.append(a);});</script>';
 async function protectedResponse(rel){
  const k=await key();if(!k)return new Response('locked',{status:401});
  const fresh=!/^p\//.test(rel);                       // 사진은 한 번 받으면 그대로, 기록·화면은 새것 먼저
  const buf=await encBytes(self.location.origin+BASE+rel+'.enc',fresh);
  if(!buf)return new Response('missing',{status:404});
- try{const pt=await open(buf,k);const ext=rel.split('.').pop();return new Response(buf.stale&&rel==='app.html'?new Blob([pt,'<script>window.__stale=1</script>']):pt,{headers:{'Content-Type':TYPES[ext]||'application/octet-stream','Cache-Control':'no-store'}});}
+ try{const pt=await open(buf,k);const ext=rel.split('.').pop();return new Response(buf.stale&&rel==='app.html'?new Blob([pt,STALE]):pt,{headers:{'Content-Type':TYPES[ext]||'application/octet-stream','Cache-Control':'no-store'}});}
  catch(e){KEY=null;return new Response('locked',{status:403});}}
 
 async function appOrLock(req){
