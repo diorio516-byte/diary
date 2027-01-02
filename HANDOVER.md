@@ -34,7 +34,7 @@
 | `g3d/` | 결혼 준비 3D 방의 공개 라이브러리 · 무료 모델 | 예 |
 | `bus/` | 따로 도는 게임 「만원버스 다같이」(12/12). 서비스 워커도 따로 | 예 |
 | `lib/leaflet.*` | 지도 라이브러리 | 예 |
-| `dev/src.tgz.enc` · `dev/srcbox.py` · `dev/bundlebox.py` | 앱 소스 묶음 · 풀기/잠그기 도구 | 묶음만 아니오 |
+| `dev/box/` · `dev/srcbox.py` · `dev/bundlebox.py` | 앱 소스 묶음(폴더별 잠긴 조각 + 목록 · 2027-01 전에는 `dev/src.tgz.enc` 한 덩어리) · 풀기/잠그기 도구 | 묶음만 아니오 |
 | `sync/ghsync.py` · `sync/pipeline.py` | 암호화 · 바로 공유 명령 모음 · 사진 판별 | 예 |
 | `docs/` · `tools/photo_pipeline/` | 사진 안내서 만들기 순서 · 도구 | 예 |
 
@@ -47,7 +47,7 @@
 python3 dev/srcbox.py check     # 비밀번호가 맞는지만
 python3 dev/srcbox.py open      # → work/src/ (git 이 무시함)
 # work/src 에서 고치고 시험(run95 · run52 · fold_audit) — 방법은 work/src/HANDOFF.md
-python3 dev/srcbox.py seal      # → dev/src.tgz.enc (바뀐 경우만)
+python3 dev/srcbox.py seal      # → dev/box/ (바뀐 조각만 다시 잠김)
 python3 sync/ghsync.py pages --settings env --repo . --app work/src/app/app.html
 ```
 - `main` 에 올리면 GitHub Pages 가 그대로 배포한다. 운영 배포는 재준이 좋다고 한 뒤에만.

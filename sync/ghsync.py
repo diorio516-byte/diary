@@ -30,8 +30,8 @@
   plcopen/plcseal  매주 장소(v22) plc.json — --base content/places.json (먹을 곳·잘 곳 새 곳·재확인·순서표·출처 장부)
   worldopen --settings s.json --repo repo --out world.json  매주 쌓이는 해외여행(world.json.enc) 풀기, 없으면 빈 틀
   worldseal --settings s.json --repo repo --in world.json [--base content/trips.json] [--sync syncdir]  검사·정리 후 암호화
-  packsrc  --settings s.json --repo repo --src 폴더           앱 소스(빌드 전 파일) 묶음을 암호화해 dev/src.tgz.enc로
-  unpacksrc --settings s.json --repo repo --out 폴더          dev/src.tgz.enc 풀기
+  packsrc  --settings s.json --repo repo --src 폴더           앱 소스(빌드 전 파일)를 조각으로 나눠 암호화해 dev/box/ 로(바뀐 조각만)
+  unpacksrc --settings s.json --repo repo --out 폴더          dev/box/ (옛 dev/src.tgz.enc 도) 풀기
   fcv      --repo repo --sync syncdir --out fcv.json [--who j|h|both]   v62 미래 자금 「저장」 값(k 'fcv') + 계획 값 → 분석용(값은 파일에만)
 """
 import argparse, base64, glob, hashlib, hmac, json, os, re, subprocess, sys, unicodedata
@@ -1034,34 +1034,119 @@ def cmd_syncclean(a):
     die('sync 가지에 올리지 못함(나중에 다시)')
 
 
+# 소스 묶음은 여러 조각으로 나눠 잠근다(dev/box/<열쇠>.tgz.enc + 목록 index.json.enc).
+# 잠긴 파일은 조금만 바뀌어도 통째로 새 파일이 되므로, 한 덩어리(옛 dev/src.tgz.enc · 15MB)면 올릴 때마다 저장소가 그만큼 커진다.
+# 조각으로 나누면 안 바뀐 조각은 같은 파일 그대로라 커밋에 실리지 않는다.
+SRC_SKIP = ('node_modules', 'shots', '__pycache__', 'www', 'nightly', 'prodtest')
+SRC_DEEP = ('research', 'content')   # 크고 드물게 바뀌는 폴더는 한 단계 더 나눈다(하위 폴더 · 파일마다 한 조각)
+
+
+def src_files(src):
+    out = []
+    for root, dirs, files in os.walk(src):
+        dirs[:] = sorted(d for d in dirs if d not in SRC_SKIP)
+        for f in sorted(files):
+            p = os.path.join(root, f)
+            if os.path.getsize(p) > 5 * 1024 * 1024 or f.endswith(('.jpg', '.png')):
+                continue
+            out.append(os.path.relpath(p, src).replace(os.sep, '/'))
+    return out
+
+
+def src_part(rel):
+    seg = rel.split('/')
+    if len(seg) == 1:
+        return '.'
+    return seg[0] + '/' + seg[1] if seg[0] in SRC_DEEP else seg[0]
+
+
 def cmd_packsrc(a):
     s = load_settings(a.settings)
     aes, mac = keys_for(s, a.repo)
     import tarfile, io, gzip
-    buf = io.BytesIO()
-    # 같은 소스면 같은 묶음이 나오게(순서 고정, gzip 시각 0) — 바뀐 게 없으면 커밋도 없음
-    with gzip.GzipFile(fileobj=buf, mode='wb', mtime=0) as gz, tarfile.open(fileobj=gz, mode='w') as t:
-        for root, dirs, files in os.walk(a.src):
-            dirs[:] = sorted(d for d in dirs if d not in ('node_modules', 'shots', '__pycache__', 'www', 'nightly', 'prodtest'))
-            for f in sorted(files):
-                p = os.path.join(root, f)
-                if os.path.getsize(p) > 5 * 1024 * 1024 or f.endswith(('.jpg', '.png')):
-                    continue
-                t.add(p, arcname=os.path.relpath(p, a.src))
-    raw = buf.getvalue()
-    ch = write_if_changed(os.path.join(a.repo, 'dev', 'src.tgz.enc'), seal_bytes(aes, mac, raw))
-    print(json.dumps({'packed': len(raw), 'changed': ch}))
+    box = os.path.join(a.repo, 'dev', 'box')
+    idxp = os.path.join(box, 'index.json.enc')
+    old = {}
+    if os.path.exists(idxp):
+        try:
+            old = json.loads(open_bytes(aes, open(idxp, 'rb').read())).get('parts', {})
+        except Exception:
+            old = {}
+    byname = {v.get('p'): (k, v) for k, v in old.items()}
+    groups = {}
+    for rel in src_files(a.src):
+        groups.setdefault(src_part(rel), []).append(rel)
+    if not groups:
+        die(f'{a.src} 에 묶을 파일이 없음')
+    parts, rewritten, total = {}, 0, 0
+    for name in sorted(groups):
+        rels = groups[name]
+        h = hashlib.sha256()
+        for rel in rels:   # 내용만으로 지문을 낸다(시각 · 권한이 달라도 내용이 같으면 다시 묶지 않는다)
+            with open(os.path.join(a.src, rel), 'rb') as f:
+                b = f.read()
+            h.update(rel.encode('utf-8') + b'\0' + str(len(b)).encode() + b'\0' + hashlib.sha256(b).digest())
+        hh = h.hexdigest()
+        if name in byname:
+            key = byname[name][0]   # 있던 조각은 파일 이름을 그대로(비밀번호를 바꿔도 이름이 안 바뀐다)
+        else:
+            full = hmac.new(mac, b'srcpart:' + name.encode('utf-8'), hashlib.sha256).hexdigest()
+            key = full[:12]
+            while key in parts or (key in old and old[key].get('p') != name):
+                key = full[:len(key) + 4]
+        path = os.path.join(box, key + '.tgz.enc')
+        if name in byname and byname[name][1].get('h') == hh and os.path.exists(path):
+            size = byname[name][1].get('z', 0)
+        else:
+            buf = io.BytesIO()
+            with gzip.GzipFile(fileobj=buf, mode='wb', mtime=0) as gz, tarfile.open(fileobj=gz, mode='w') as t:
+                for rel in rels:
+                    t.add(os.path.join(a.src, rel), arcname=rel)
+            raw = buf.getvalue()
+            size = len(raw)
+            if write_if_changed(path, seal_bytes(aes, mac, raw)):
+                rewritten += 1
+        parts[key] = {'p': name, 'h': hh, 'n': len(rels), 'z': size}
+        total += size
+    gone = 0
+    for fn in sorted(os.listdir(box)) if os.path.isdir(box) else []:   # 없어진 폴더의 조각은 지운다
+        if fn.endswith('.tgz.enc') and fn[:-8] not in parts:
+            os.remove(os.path.join(box, fn))
+            gone += 1
+    ch = write_if_changed(idxp, seal_bytes(aes, mac, json.dumps({'v': 2, 'parts': parts}, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')))
+    oldp = os.path.join(a.repo, 'dev', 'src.tgz.enc')
+    if os.path.exists(oldp):   # 옛 한 덩어리 묶음은 치운다(이력에는 남아 있다). 남겨 두면 풀 때 이쪽이 더 새것으로 읽힌다
+        os.remove(oldp)
+        ch = True
+    print(json.dumps({'packed': total, 'changed': bool(rewritten or gone or ch), 'parts': len(parts), 'rewritten': rewritten, 'removed': gone}))
 
 
 def cmd_unpacksrc(a):
     s = load_settings(a.settings)
     aes, _ = keys_for(s, a.repo)
     import tarfile, io
-    raw = open_bytes(aes, open(os.path.join(a.repo, 'dev', 'src.tgz.enc'), 'rb').read())
     os.makedirs(a.out, exist_ok=True)
-    with tarfile.open(fileobj=io.BytesIO(raw), mode='r:gz') as t:
-        t.extractall(a.out, filter='data')
-    print(json.dumps({'unpacked': a.out}))
+    box = os.path.join(a.repo, 'dev', 'box')
+    idxp = os.path.join(box, 'index.json.enc')
+    oldp = os.path.join(a.repo, 'dev', 'src.tgz.enc')
+
+    def ex(blob):
+        with tarfile.open(fileobj=io.BytesIO(open_bytes(aes, blob)), mode='r:gz') as t:
+            t.extractall(a.out, filter='data')
+    n = 0
+    if os.path.exists(idxp):
+        parts = json.loads(open_bytes(aes, open(idxp, 'rb').read())).get('parts', {})
+        for key in sorted(parts):
+            with open(os.path.join(box, key + '.tgz.enc'), 'rb') as f:
+                ex(f.read())
+            n += 1
+    if os.path.exists(oldp):   # 조각으로 잠글 때마다 이 파일을 치우므로, 남아 있다면 옛 도구가 더 나중에 잠근 것 → 위에 덮어 푼다
+        with open(oldp, 'rb') as f:
+            ex(f.read())
+        n += 1
+    if not n:
+        die('dev/box 도 dev/src.tgz.enc 도 없음')
+    print(json.dumps({'unpacked': a.out, 'parts': n}))
 
 
 # ---------- 아침 소식(공연·경기) ----------

@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Claude Code 작업용: 앱 소스 묶음(dev/src.tgz.enc) 풀기·다시 잠그기.
+"""Claude Code 작업용: 앱 소스 묶음(dev/box/ 의 잠긴 조각들) 풀기·다시 잠그기.
+
+2027-01 부터 소스는 한 덩어리(dev/src.tgz.enc)가 아니라 폴더별 조각(dev/box/<열쇠>.tgz.enc + index.json.enc)으로 잠근다.
+잠긴 파일은 조금만 바뀌어도 통째로 새 파일이라, 조각으로 나눠야 안 바뀐 부분이 커밋에 다시 실리지 않는다(저장소가 덜 커진다).
+옛 dev/src.tgz.enc 만 있는 저장소도 그대로 풀린다.
 
 비밀번호는 환경 변수 DIARY_PW에서만 읽는다(명령줄·파일에 적지 않음). 토큰은 필요 없다.
 풀린 소스는 work/src/ 에 두며, 이 폴더는 .gitignore로 막혀 있다. 저장소는 공개라서
 평문 소스를 절대 커밋하지 않는다.
 
-  DIARY_PW=... python3 dev/srcbox.py open            dev/src.tgz.enc → work/src/
-  DIARY_PW=... python3 dev/srcbox.py seal            work/src/ → dev/src.tgz.enc (바뀐 경우만)
+  DIARY_PW=... python3 dev/srcbox.py open            dev/box/ → work/src/
+  DIARY_PW=... python3 dev/srcbox.py seal            work/src/ → dev/box/ (바뀐 조각만)
   DIARY_PW=... python3 dev/srcbox.py check           비밀번호가 k.json과 맞는지만 확인
 
 --repo(기본: 이 파일의 상위 폴더), --dir(기본: <repo>/work/src)로 위치를 바꿀 수 있다.

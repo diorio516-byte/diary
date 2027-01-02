@@ -34,6 +34,9 @@ world.json
 /dev/src*
 !/dev/src.tgz.enc
 !/dev/srcbox.py
+# 잠긴 소스 조각(2027-01 부터 dev/box/ · 옛 dev/src.tgz.enc 한 덩어리 대신): 잠긴 파일만
+/dev/box/*
+!/dev/box/*.enc
 # 토큰 · 비밀번호를 다루다 생기는 임시 파일
 *.pem
 newpw*
