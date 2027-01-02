@@ -53,3 +53,9 @@ cfg.json.enc.before
 !/dz/p/*.enc
 /dz/t/*
 !/dz/t/*.enc
+!/dz/g/
+/dz/g/*
+!/dz/g/*.enc
+# 신혼여행 영상(목록 · 시각표 · 영상): 잠긴 파일만
+/hv/*
+!/hv/*.enc
