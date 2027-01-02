@@ -41,3 +41,12 @@ newpw*
 cfg.json.enc.before
 .hj-rekey/
 .hj-rekey.lock
+# 데이트 조각 사진 창고: 잠긴 파일만
+/dz/*
+!/dz/p/
+!/dz/t/
+!/dz/*.enc
+/dz/p/*
+!/dz/p/*.enc
+/dz/t/*
+!/dz/t/*.enc
